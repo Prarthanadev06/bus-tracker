@@ -53,7 +53,7 @@ button.loc{background:#ff9800}
 </select>
 
 <label>🔍 Search Starting Place (type here)</label>
-<input type="text" id="placeSearch" class="searchInput" placeholder="Type start... e.g. Sirsi, Shatinagar" autocomplete="off">
+<input type="text" id="placeSearch" class="searchInput" placeholder="Type start... e.g. My Current Location" autocomplete="off">
 <div id="suggestBox" class="suggestBox"></div>
 
 <label>Starting Place</label>
@@ -83,13 +83,14 @@ button.loc{background:#ff9800}
 <option value="14.6270,74.8320">Sirsi - Siddapur Rd</option>
 <option value="14.6210,74.8330">Sirsi - Market Rd</option>
 <option value="14.6200,74.8345">Sirsi - Main Rd</option>
+<option value="12.8872,75.0345">BC Road - Bantwal, Near Mangalore</option>
 </select>
 <button class="loc" onclick="useMyLocation('start')">📍 USE MY LIVE LOCATION AS START</button>
 
 <label>🔍 Search Destination (type here)</label>
-<input type="text" id="placeSearchEnd" class="searchInput" placeholder="Type destination... e.g. Belthangady, Hubli Road" autocomplete="off">
+<input type="text" id="placeSearchEnd" class="searchInput" placeholder="Type destination... e.g. BC Road, Mangalore" autocomplete="off">
 <div id="suggestBoxEnd" class="suggestBox"></div>
-<p style="font-size:12px;color:#666;margin:2px 0">Both search bars ignore spaces. Type sirsi, shati nagar, mycurrent.</p>
+<p style="font-size:12px;color:#666;margin:2px 0">Both search bars ignore spaces. Type bcroad, bc road, mangalore.</p>
 
 <label>Ending Destination</label>
 <select id="end" onchange="onPlaceChange('end')">
@@ -118,6 +119,7 @@ button.loc{background:#ff9800}
 <option value="14.6270,74.8320">Sirsi - Siddapur Rd</option>
 <option value="14.6210,74.8330">Sirsi - Market Rd</option>
 <option value="14.6200,74.8345">Sirsi - Main Rd</option>
+<option value="12.8872,75.0345">BC Road - Bantwal, Near Mangalore</option>
 </select>
 <button class="loc" onclick="useMyLocation('end')">📍 USE MY LIVE LOCATION AS DESTINATION</button>
 <button id="tripBtn" onclick="toggleTrip()">▶ START TRIP (GPS)</button>
@@ -161,7 +163,8 @@ var sirsiRoads = [
 {name:'Siddapur Rd', lat:14.6270, lng:74.8320},
 {name:'Main Rd - Sirsi', lat:14.6200, lng:74.8345},
 {name:'Bus Stand Rd', lat:14.6190, lng:74.8335},
-{name:'Market Rd', lat:14.6210, lng:74.8330}
+{name:'Market Rd', lat:14.6210, lng:74.8330},
+{name:'BC Road - Bantwal', lat:12.8872, lng:75.0345}
 ];
 sirsiRoads.forEach(function(r){
 L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="road-label">'+r.name+'</div>',iconSize:[110,20]})}).addTo(map);
