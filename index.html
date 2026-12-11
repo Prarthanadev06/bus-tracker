@@ -16,6 +16,7 @@ select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px 
 button{background:#00c853;color:#fff;border:none;font-weight:bold;cursor:pointer}
 button.stop{background:#d32f2f}
 button.sim{background:#1565c0}
+button.loc{background:#ff9800}
 .info{display:flex;gap:8px;text-align:center;flex-wrap:wrap}
 .info div{flex:1;min-width:110px;background:#e8f5e9;padding:10px;border-radius:10px}
 .info b{font-size:20px;display:block}
@@ -51,11 +52,12 @@ button.sim{background:#1565c0}
 <option value="bus3">Bus 3 - Kokkada Route</option>
 </select>
 <label>🔍 Search Place (like Google)</label>
-<input type="text" id="placeSearch" placeholder="Type place... e.g. Sirsi, Ujire, Banavasi" autocomplete="off">
+<input type="text" id="placeSearch" placeholder="Type place... e.g. Sirsi, Shatinagar, My Current Location" autocomplete="off">
 <div id="suggestBox"></div>
-<p style="font-size:12px;color:#666;margin:2px 0">Tap a suggestion → It will set Starting Place</p>
+<p style="font-size:12px;color:#666;margin:2px 0">Spaces ignored. Type mycurrent, sirsi, shati nagar. Tap suggestion → Sets Starting Place</p>
 <label>Starting Place</label>
-<select id="start">
+<select id="start" onchange="onPlaceChange('start')">
+<option value="current">📍 My Current Location</option>
 <option value="12.9980,75.3310">SDM College Ujire</option>
 <option value="12.9960,75.3350">Ujire (~9 km)</option>
 <option value="12.9900,75.3000">Belthangady (~17 km)</option>
@@ -72,6 +74,8 @@ button.sim{background:#1565c0}
 <option value="14.6215,74.8365">Sirsi - Church Rd</option>
 <option value="14.6220,74.8340">Sirsi - Court Rd</option>
 <option value="14.6180,74.8380">Sirsi - Hubli Rd</option>
+<option value="14.6175,74.8395">Sirsi - Hubli Road</option>
+<option value="14.6245,74.8375">Shatinagar - Near Chandana Baala Mandira</option>
 <option value="14.6150,74.8300">Sirsi - Banavasi Rd</option>
 <option value="14.6250,74.8420">Sirsi - Kumta Rd</option>
 <option value="14.6155,74.8450">Sirsi - Yellapur Rd</option>
@@ -79,8 +83,10 @@ button.sim{background:#1565c0}
 <option value="14.6210,74.8330">Sirsi - Market Rd</option>
 <option value="14.6200,74.8345">Sirsi - Main Rd</option>
 </select>
+<button class="loc" onclick="useMyLocation('start')">📍 USE MY LIVE LOCATION AS START</button>
 <label>Ending Destination</label>
-<select id="end">
+<select id="end" onchange="onPlaceChange('end')">
+<option value="current">📍 My Current Location</option>
 <option value="12.9900,75.3000">Belthangady (~17 km)</option>
 <option value="12.9980,75.3310">SDM College Ujire</option>
 <option value="12.9960,75.3350">Ujire (~9 km)</option>
@@ -97,6 +103,8 @@ button.sim{background:#1565c0}
 <option value="14.6215,74.8365">Sirsi - Church Rd</option>
 <option value="14.6220,74.8340">Sirsi - Court Rd</option>
 <option value="14.6180,74.8380">Sirsi - Hubli Rd</option>
+<option value="14.6175,74.8395">Sirsi - Hubli Road</option>
+<option value="14.6245,74.8375">Shatinagar - Near Chandana Baala Mandira</option>
 <option value="14.6150,74.8300">Sirsi - Banavasi Rd</option>
 <option value="14.6250,74.8420">Sirsi - Kumta Rd</option>
 <option value="14.6155,74.8450">Sirsi - Yellapur Rd</option>
@@ -104,6 +112,7 @@ button.sim{background:#1565c0}
 <option value="14.6210,74.8330">Sirsi - Market Rd</option>
 <option value="14.6200,74.8345">Sirsi - Main Rd</option>
 </select>
+<button class="loc" onclick="useMyLocation('end')">📍 USE MY LIVE LOCATION AS DESTINATION</button>
 <button id="tripBtn" onclick="toggleTrip()">▶ START TRIP (GPS)</button>
 <button id="simBtn" class="sim" onclick="toggleSim()">🚌 SIMULATE BUS MOVEMENT</button>
 <p id="statusText" class="status">Status: Bus Not Started</p>
@@ -136,6 +145,9 @@ var sirsiRoads = [
 {name:'Church Rd', lat:14.6215, lng:74.8365},
 {name:'Court Rd', lat:14.6220, lng:74.8340},
 {name:'Hubli Rd', lat:14.6180, lng:74.8380},
+{name:'Hubli Road', lat:14.6175, lng:74.8395},
+{name:'Shatinagar', lat:14.6245, lng:74.8375},
+{name:'Chandana Baala Mandira', lat:14.6245, lng:74.8375},
 {name:'Banavasi Rd', lat:14.6150, lng:74.8300},
 {name:'Kumta Rd', lat:14.6250, lng:74.8420},
 {name:'Yellapur Rd', lat:14.6155, lng:74.8450},
@@ -145,19 +157,42 @@ var sirsiRoads = [
 {name:'Market Rd', lat:14.6210, lng:74.8330}
 ];
 sirsiRoads.forEach(function(r){
-L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="road-label">'+r.name+'</div>',iconSize:[80,20]})}).addTo(map);
+L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="road-label">'+r.name+'</div>',iconSize:[110,20]})}).addTo(map);
 });
 let startMarker, endMarker, busMarker, routeLine;
 let mode='driver', tripOn=false, simOn=false;
 let watchId=null, simTimer=null;
 let initialPos=null, lastPos=null, lastTime=null, totalMovedKm=0;
 let stopCount=0;
-function getCoords(id){const v=document.getElementById(id).value.split(',');return [parseFloat(v[0]),parseFloat(v[1])];}
+function getCoords(id){
+var v=document.getElementById(id).value;
+if(v==='current'){ return [12.998,75.331]; }
+var p=v.split(','); return [parseFloat(p[0]),parseFloat(p[1])];
+}
 function getName(id){const el=document.getElementById(id);return el.options[el.selectedIndex].text;}
 function drawRoute(){const s=getCoords('start'),e=getCoords('end');if(startMarker)map.removeLayer(startMarker);if(endMarker)map.removeLayer(endMarker);if(routeLine)map.removeLayer(routeLine);startMarker=L.marker(s).addTo(map).bindPopup('START: '+getName('start'));endMarker=L.marker(e).addTo(map).bindPopup('END: '+getName('end'));routeLine=L.polyline([s,e],{color:'#2563eb',weight:4,dashArray:'8,8'}).addTo(map);map.fitBounds([s,e],{padding:[30,30]});}
-document.getElementById('start').onchange=drawRoute;
-document.getElementById('end').onchange=drawRoute;
+function onPlaceChange(which){
+if(document.getElementById(which).value==='current'){ useMyLocation(which); } else { drawRoute(); }
+}
+// USE MY LIVE LOCATION - FROM DROPDOWN OR BUTTON
+function useMyLocation(which){
+if(!navigator.geolocation){ alert('Geolocation not supported'); return; }
+navigator.geolocation.getCurrentPosition(function(pos){
+var lat = pos.coords.latitude.toFixed(4);
+var lng = pos.coords.longitude.toFixed(4);
+var val = lat+','+lng;
+var sel = document.getElementById(which);
+var label = '📍 My Current Location ('+lat+', '+lng+')';
+var found=false;
+for(var i=0;i<sel.options.length;i++){ if(sel.options[i].value===val){ sel.selectedIndex=i; found=true; break; } }
+if(!found){
+var opt=document.createElement('option'); opt.value=val; opt.text=label; opt.selected=true; sel.appendChild(opt);
+} else { sel.value=val; }
+if(which==='start') document.getElementById('placeSearch').value = label;
 drawRoute();
+map.setView([parseFloat(lat), parseFloat(lng)], 15);
+}, function(e){ alert('Location error ('+e.message+'). Allow GPS/Location.'); }, {enableHighAccuracy:true, timeout:10000});
+}
 function distKm(a,b){const R=6371;const dLat=(b[0]-a[0])*Math.PI/180;const dLon=(b[1]-a[1])*Math.PI/180;const x=Math.sin(dLat/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLon/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
 async function publishBusState(busId,payload){localStorage.setItem('sdm_bus_'+busId,JSON.stringify(payload));if(!hasFirebase)return;try{await fetch(`${DB_BASE}/buses/${busId}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch(err){console.error('Firebase write error:',err);}}
 async function fetchBusState(busId){if(hasFirebase){try{const res=await fetch(`${DB_BASE}/buses/${busId}.json`);if(res.ok)return await res.json();}catch(err){console.error('Firebase read error:',err);}}const raw=localStorage.getItem('sdm_bus_'+busId);return raw?JSON.parse(raw):null;}
@@ -207,22 +242,23 @@ const s=getCoords('start'),e=getCoords('end');const totalRouteKm=Math.max(distKm
 function stepSim(){if(!simOn)return;tick++;const nowMs=Date.now();const dtHours=Math.max((nowMs-prevTime)/3600000,0.00005);const speedSetting=(tick>=7&&tick<=10)?0:40;const stepKm=speedSetting*dtHours;totalMovedKm=Math.min(totalMovedKm+stepKm,totalRouteKm);const ratio=totalMovedKm/totalRouteKm;const lat=s[0]+(e[0]-s[0])*ratio;const lng=s[1]+(e[1]-s[1])*ratio;const nextPos=[lat,lng];const movedStepKm=distKm(prevPos,nextPos);const moved=movedStepKm>=0.003;const actualSpeed=moved?(movedStepKm/dtHours):0;prevPos=nextPos;prevTime=nowMs;const data={lat,lng,speed:actualSpeed,moved,movedKm:totalMovedKm,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};publishBusState(busId,data);updateUI(nextPos,moved,actualSpeed,totalMovedKm);if(totalMovedKm<totalRouteKm&&simOn){simTimer=setTimeout(stepSim,1000);}else{stopAllMotion();publishBusState(busId,{on:false});}}
 simTimer=setTimeout(stepSim,1000);
 }
-// GOOGLE-STYLE SEARCH + ALPHABET SUGGESTIONS
+function cleanText(s){ return s.toLowerCase().replace(/[\s\-_]+/g,''); }
 var allPlaces = [];
-document.querySelectorAll('#start option').forEach(function(o){ allPlaces.push({name:o.text, value:o.value}); });
-document.querySelectorAll('#end option').forEach(function(o){ if(!allPlaces.find(p=>p.value===o.value)) allPlaces.push({name:o.text, value:o.value}); });
+document.querySelectorAll('#start option').forEach(function(o){ if(o.value!=='current') allPlaces.push({name:o.text, value:o.value}); });
+allPlaces.push({name:'📍 My Current Location', value:'current'});
 allPlaces.sort((a,b)=>a.name.localeCompare(b.name));
 var searchInput = document.getElementById('placeSearch');
 var suggestBox = document.getElementById('suggestBox');
 searchInput.addEventListener('input', function(){
-var q = this.value.trim().toLowerCase();
+var q = cleanText(this.value);
 if(!q){ suggestBox.style.display='none'; return; }
-var matches = allPlaces.filter(p=>p.name.toLowerCase().includes(q));
+var matches = allPlaces.filter(p=>cleanText(p.name).includes(q));
 if(matches.length===0){ suggestBox.innerHTML='<div style="padding:10px">No place found</div>'; suggestBox.style.display='block'; return; }
 suggestBox.innerHTML = matches.map(function(m){ return '<div class="sug" onclick="pickPlace(\''+m.value+'\',\''+m.name.replace(/'/g,"")+'\')">📍 '+m.name+'</div>'; }).join('');
 suggestBox.style.display='block';
 });
 function pickPlace(val, name){
+if(val==='current'){ useMyLocation('start'); document.getElementById('placeSearch').value='My Current Location'; suggestBox.style.display='none'; return; }
 document.getElementById('start').value = val;
 document.getElementById('placeSearch').value = name;
 suggestBox.style.display='none';
