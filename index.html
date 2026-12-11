@@ -29,8 +29,8 @@ button.loc{background:#ff9800}
 .mapbtns{display:flex;gap:8px;margin:0 10px}
 .mapbtns button{background:#111;font-size:14px;padding:10px}
 .road-label{background:#111;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:10px;border:1px solid #fff;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
-#placeSearch{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
-#suggestBox{background:#fff;border:1px solid #ddd;border-radius:8px;display:none;max-height:180px;overflow-y:auto}
+.searchInput{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
+.suggestBox{background:#fff;border:1px solid #ddd;border-radius:8px;display:none;max-height:180px;overflow-y:auto}
 .sug{padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;font-size:15px}
 .sug:hover{background:#f0f0f0}
 </style>
@@ -51,10 +51,11 @@ button.loc{background:#ff9800}
 <option value="bus2">Bus 2 - Belthangady Route</option>
 <option value="bus3">Bus 3 - Kokkada Route</option>
 </select>
-<label>🔍 Search Place (like Google)</label>
-<input type="text" id="placeSearch" placeholder="Type place... e.g. Sirsi, Shatinagar, My Current Location" autocomplete="off">
-<div id="suggestBox"></div>
-<p style="font-size:12px;color:#666;margin:2px 0">Spaces ignored. Type mycurrent, sirsi, shati nagar. Tap suggestion → Sets Starting Place</p>
+
+<label>🔍 Search Starting Place (type here)</label>
+<input type="text" id="placeSearch" class="searchInput" placeholder="Type start... e.g. Sirsi, Shatinagar" autocomplete="off">
+<div id="suggestBox" class="suggestBox"></div>
+
 <label>Starting Place</label>
 <select id="start" onchange="onPlaceChange('start')">
 <option value="current">📍 My Current Location</option>
@@ -84,6 +85,12 @@ button.loc{background:#ff9800}
 <option value="14.6200,74.8345">Sirsi - Main Rd</option>
 </select>
 <button class="loc" onclick="useMyLocation('start')">📍 USE MY LIVE LOCATION AS START</button>
+
+<label>🔍 Search Destination (type here)</label>
+<input type="text" id="placeSearchEnd" class="searchInput" placeholder="Type destination... e.g. Belthangady, Hubli Road" autocomplete="off">
+<div id="suggestBoxEnd" class="suggestBox"></div>
+<p style="font-size:12px;color:#666;margin:2px 0">Both search bars ignore spaces. Type sirsi, shati nagar, mycurrent.</p>
+
 <label>Ending Destination</label>
 <select id="end" onchange="onPlaceChange('end')">
 <option value="current">📍 My Current Location</option>
@@ -174,7 +181,6 @@ function drawRoute(){const s=getCoords('start'),e=getCoords('end');if(startMarke
 function onPlaceChange(which){
 if(document.getElementById(which).value==='current'){ useMyLocation(which); } else { drawRoute(); }
 }
-// USE MY LIVE LOCATION - FROM DROPDOWN OR BUTTON
 function useMyLocation(which){
 if(!navigator.geolocation){ alert('Geolocation not supported'); return; }
 navigator.geolocation.getCurrentPosition(function(pos){
@@ -189,6 +195,7 @@ if(!found){
 var opt=document.createElement('option'); opt.value=val; opt.text=label; opt.selected=true; sel.appendChild(opt);
 } else { sel.value=val; }
 if(which==='start') document.getElementById('placeSearch').value = label;
+if(which==='end') document.getElementById('placeSearchEnd').value = label;
 drawRoute();
 map.setView([parseFloat(lat), parseFloat(lng)], 15);
 }, function(e){ alert('Location error ('+e.message+'). Allow GPS/Location.'); }, {enableHighAccuracy:true, timeout:10000});
@@ -247,24 +254,30 @@ var allPlaces = [];
 document.querySelectorAll('#start option').forEach(function(o){ if(o.value!=='current') allPlaces.push({name:o.text, value:o.value}); });
 allPlaces.push({name:'📍 My Current Location', value:'current'});
 allPlaces.sort((a,b)=>a.name.localeCompare(b.name));
-var searchInput = document.getElementById('placeSearch');
-var suggestBox = document.getElementById('suggestBox');
-searchInput.addEventListener('input', function(){
+function setupSearch(inputId, boxId, targetSelectId){
+var inp = document.getElementById(inputId);
+var box = document.getElementById(boxId);
+inp.addEventListener('input', function(){
 var q = cleanText(this.value);
-if(!q){ suggestBox.style.display='none'; return; }
+if(!q){ box.style.display='none'; return; }
 var matches = allPlaces.filter(p=>cleanText(p.name).includes(q));
-if(matches.length===0){ suggestBox.innerHTML='<div style="padding:10px">No place found</div>'; suggestBox.style.display='block'; return; }
-suggestBox.innerHTML = matches.map(function(m){ return '<div class="sug" onclick="pickPlace(\''+m.value+'\',\''+m.name.replace(/'/g,"")+'\')">📍 '+m.name+'</div>'; }).join('');
-suggestBox.style.display='block';
+if(matches.length===0){ box.innerHTML='<div style="padding:10px">No place found</div>'; box.style.display='block'; return; }
+box.innerHTML = matches.map(function(m){ return '<div class="sug" data-val="'+m.value+'" data-name="'+m.name.replace(/"/g,'')+'">📍 '+m.name+'</div>'; }).join('');
+box.style.display='block';
+box.querySelectorAll('.sug').forEach(function(el){
+el.onclick = function(){
+var val = el.getAttribute('data-val');
+var name = el.getAttribute('data-name');
+if(val==='current'){ useMyLocation(targetSelectId); inp.value='My Current Location'; }
+else { document.getElementById(targetSelectId).value = val; inp.value = name; drawRoute(); }
+box.style.display='none';
+};
 });
-function pickPlace(val, name){
-if(val==='current'){ useMyLocation('start'); document.getElementById('placeSearch').value='My Current Location'; suggestBox.style.display='none'; return; }
-document.getElementById('start').value = val;
-document.getElementById('placeSearch').value = name;
-suggestBox.style.display='none';
-drawRoute();
+});
+document.addEventListener('click', function(e){ if(e.target!==inp) box.style.display='none'; });
 }
-document.addEventListener('click', function(e){ if(e.target!==searchInput) suggestBox.style.display='none'; });
+setupSearch('placeSearch','suggestBox','start');
+setupSearch('placeSearchEnd','suggestBoxEnd','end');
 setInterval(async()=>{if(mode==='student'){const busId=document.getElementById('busSelect').value;const j=await fetchBusState(busId);if(!j||!j.on){tripOn=false;resetStudentMetrics('Student View: Waiting for Bus...');return;}tripOn=true;if(j.start)document.getElementById('start').value=j.start;if(j.end)document.getElementById('end').value=j.end;const moved=Boolean(j.moved);updateUI([j.lat,j.lng],moved,moved?(j.speed||0):0,j.movedKm||0);}},1500);
 </script>
 </body>
