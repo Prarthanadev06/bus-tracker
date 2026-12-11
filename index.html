@@ -28,6 +28,10 @@ button.sim{background:#1565c0}
 .mapbtns{display:flex;gap:8px;margin:0 10px}
 .mapbtns button{background:#111;font-size:14px;padding:10px}
 .road-label{background:#111;color:#fff;font-size:11px;font-weight:700;padding:3px 7px;border-radius:10px;border:1px solid #fff;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#placeSearch{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
+#suggestBox{background:#fff;border:1px solid #ddd;border-radius:8px;display:none;max-height:180px;overflow-y:auto}
+.sug{padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;font-size:15px}
+.sug:hover{background:#f0f0f0}
 </style>
 </head>
 <body>
@@ -46,6 +50,10 @@ button.sim{background:#1565c0}
 <option value="bus2">Bus 2 - Belthangady Route</option>
 <option value="bus3">Bus 3 - Kokkada Route</option>
 </select>
+<label>🔍 Search Place (like Google)</label>
+<input type="text" id="placeSearch" placeholder="Type place... e.g. Sirsi, Ujire, Banavasi" autocomplete="off">
+<div id="suggestBox"></div>
+<p style="font-size:12px;color:#666;margin:2px 0">Tap a suggestion → It will set Starting Place</p>
 <label>Starting Place</label>
 <select id="start">
 <option value="12.9980,75.3310">SDM College Ujire</option>
@@ -59,6 +67,17 @@ button.sim{background:#1565c0}
 <option value="13.4200,75.2500">Sringeri (~85 km)</option>
 <option value="13.2100,74.9900">Karkala (~60 km)</option>
 <option value="13.0700,74.9900">Moodabidri (~52 km)</option>
+<option value="14.6190,74.8335">Sirsi Bus Stand</option>
+<option value="14.6205,74.8350">Sirsi - CP Bazar</option>
+<option value="14.6215,74.8365">Sirsi - Church Rd</option>
+<option value="14.6220,74.8340">Sirsi - Court Rd</option>
+<option value="14.6180,74.8380">Sirsi - Hubli Rd</option>
+<option value="14.6150,74.8300">Sirsi - Banavasi Rd</option>
+<option value="14.6250,74.8420">Sirsi - Kumta Rd</option>
+<option value="14.6155,74.8450">Sirsi - Yellapur Rd</option>
+<option value="14.6270,74.8320">Sirsi - Siddapur Rd</option>
+<option value="14.6210,74.8330">Sirsi - Market Rd</option>
+<option value="14.6200,74.8345">Sirsi - Main Rd</option>
 </select>
 <label>Ending Destination</label>
 <select id="end">
@@ -73,6 +92,17 @@ button.sim{background:#1565c0}
 <option value="13.4200,75.2500">Sringeri (~85 km)</option>
 <option value="13.2100,74.9900">Karkala (~60 km)</option>
 <option value="13.0700,74.9900">Moodabidri (~52 km)</option>
+<option value="14.6190,74.8335">Sirsi Bus Stand</option>
+<option value="14.6205,74.8350">Sirsi - CP Bazar</option>
+<option value="14.6215,74.8365">Sirsi - Church Rd</option>
+<option value="14.6220,74.8340">Sirsi - Court Rd</option>
+<option value="14.6180,74.8380">Sirsi - Hubli Rd</option>
+<option value="14.6150,74.8300">Sirsi - Banavasi Rd</option>
+<option value="14.6250,74.8420">Sirsi - Kumta Rd</option>
+<option value="14.6155,74.8450">Sirsi - Yellapur Rd</option>
+<option value="14.6270,74.8320">Sirsi - Siddapur Rd</option>
+<option value="14.6210,74.8330">Sirsi - Market Rd</option>
+<option value="14.6200,74.8345">Sirsi - Main Rd</option>
 </select>
 <button id="tripBtn" onclick="toggleTrip()">▶ START TRIP (GPS)</button>
 <button id="simBtn" class="sim" onclick="toggleSim()">🚌 SIMULATE BUS MOVEMENT</button>
@@ -100,10 +130,7 @@ const FIREBASE_DB_URL = "https://bus-tracking-831c7-default-rtdb.firebaseio.com"
 const DB_BASE = FIREBASE_DB_URL.replace(/\/+$/, "");
 const hasFirebase = DB_BASE.startsWith("https://");
 const map = L.map('map', {zoomControl:true,dragging:true,scrollWheelZoom:true,doubleClickZoom:true,keyboard:true,zoom:11,center:[12.998,75.331]});
-// GOOGLE STYLE - ROAD MAP WITH NAMES FOR ALL PLACES IN WORLD
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {maxZoom:20,subdomains:'abcd',attribution:'&copy; OpenStreetMap contributors &copy; CARTO'}).addTo(map);
-
-// YOUR 11 SIRSI ROADS - EXTRA BOLD LABELS FOR BUS ROUTE
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
 var sirsiRoads = [
 {name:'CP Bazar', lat:14.6205, lng:74.8350},
 {name:'Church Rd', lat:14.6215, lng:74.8365},
@@ -120,7 +147,6 @@ var sirsiRoads = [
 sirsiRoads.forEach(function(r){
 L.marker([r.lat,r.lng],{icon:L.divIcon({className:'',html:'<div class="road-label">'+r.name+'</div>',iconSize:[80,20]})}).addTo(map);
 });
-
 let startMarker, endMarker, busMarker, routeLine;
 let mode='driver', tripOn=false, simOn=false;
 let watchId=null, simTimer=null;
@@ -181,6 +207,28 @@ const s=getCoords('start'),e=getCoords('end');const totalRouteKm=Math.max(distKm
 function stepSim(){if(!simOn)return;tick++;const nowMs=Date.now();const dtHours=Math.max((nowMs-prevTime)/3600000,0.00005);const speedSetting=(tick>=7&&tick<=10)?0:40;const stepKm=speedSetting*dtHours;totalMovedKm=Math.min(totalMovedKm+stepKm,totalRouteKm);const ratio=totalMovedKm/totalRouteKm;const lat=s[0]+(e[0]-s[0])*ratio;const lng=s[1]+(e[1]-s[1])*ratio;const nextPos=[lat,lng];const movedStepKm=distKm(prevPos,nextPos);const moved=movedStepKm>=0.003;const actualSpeed=moved?(movedStepKm/dtHours):0;prevPos=nextPos;prevTime=nowMs;const data={lat,lng,speed:actualSpeed,moved,movedKm:totalMovedKm,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};publishBusState(busId,data);updateUI(nextPos,moved,actualSpeed,totalMovedKm);if(totalMovedKm<totalRouteKm&&simOn){simTimer=setTimeout(stepSim,1000);}else{stopAllMotion();publishBusState(busId,{on:false});}}
 simTimer=setTimeout(stepSim,1000);
 }
+// GOOGLE-STYLE SEARCH + ALPHABET SUGGESTIONS
+var allPlaces = [];
+document.querySelectorAll('#start option').forEach(function(o){ allPlaces.push({name:o.text, value:o.value}); });
+document.querySelectorAll('#end option').forEach(function(o){ if(!allPlaces.find(p=>p.value===o.value)) allPlaces.push({name:o.text, value:o.value}); });
+allPlaces.sort((a,b)=>a.name.localeCompare(b.name));
+var searchInput = document.getElementById('placeSearch');
+var suggestBox = document.getElementById('suggestBox');
+searchInput.addEventListener('input', function(){
+var q = this.value.trim().toLowerCase();
+if(!q){ suggestBox.style.display='none'; return; }
+var matches = allPlaces.filter(p=>p.name.toLowerCase().includes(q));
+if(matches.length===0){ suggestBox.innerHTML='<div style="padding:10px">No place found</div>'; suggestBox.style.display='block'; return; }
+suggestBox.innerHTML = matches.map(function(m){ return '<div class="sug" onclick="pickPlace(\''+m.value+'\',\''+m.name.replace(/'/g,"")+'\')">📍 '+m.name+'</div>'; }).join('');
+suggestBox.style.display='block';
+});
+function pickPlace(val, name){
+document.getElementById('start').value = val;
+document.getElementById('placeSearch').value = name;
+suggestBox.style.display='none';
+drawRoute();
+}
+document.addEventListener('click', function(e){ if(e.target!==searchInput) suggestBox.style.display='none'; });
 setInterval(async()=>{if(mode==='student'){const busId=document.getElementById('busSelect').value;const j=await fetchBusState(busId);if(!j||!j.on){tripOn=false;resetStudentMetrics('Student View: Waiting for Bus...');return;}tripOn=true;if(j.start)document.getElementById('start').value=j.start;if(j.end)document.getElementById('end').value=j.end;const moved=Boolean(j.moved);updateUI([j.lat,j.lng],moved,moved?(j.speed||0):0,j.movedKm||0);}},1500);
 </script>
 </body>
