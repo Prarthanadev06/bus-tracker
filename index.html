@@ -2,165 +2,120 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SDM Bus Tracking - Live</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mysuru City Bus Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-body{font-family:Arial,sans-serif;margin:0;background:#f2f2f2}
-.top{background:#111;color:#fff;padding:14px;text-align:center}
-.top p{margin:4px 0 0;font-size:14px;color:#ddd}
-.card{background:#fff;margin:10px;padding:12px;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.08)}
-label{display:block;font-weight:bold;margin-top:8px;font-size:14px}
-select,button{width:100%;padding:12px;margin:6px 0;border-radius:8px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
-button{background:#00c853;color:#fff;border:none;font-weight:bold;cursor:pointer}
-button.stop{background:#d32f2f}
-button.sim{background:#1565c0}
-.info{display:flex;gap:8px;text-align:center;flex-wrap:wrap}
-.info div{flex:1;min-width:110px;background:#e8f5e9;padding:10px;border-radius:10px}
-.info b{font-size:20px;display:block}
-#map{height:480px;margin:10px;border-radius:12px;z-index:1}
-.status{font-weight:bold;color:#d32f2f;margin:8px 0 0}
-.status.active{color:#007e33}
-.mode{display:flex;gap:8px}
-.mode button{background:#ddd;color:#000}
-.mode button.active{background:#111;color:#fff}
-.mapbtns{display:flex;gap:8px;margin:0 10px}
-.mapbtns button{background:#111;font-size:14px;padding:10px}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{background:#0a0a0a;color:#fff;overflow:hidden}
+.header{background:#111;border-bottom:1px solid #222;padding:12px 16px;display:flex;align-items:center;gap:12px;z-index:1000;position:relative}
+.logo{font-size:26px}
+.header h1{font-size:18px;font-weight:800}
+.header p{font-size:11px;color:#aaa}
+.search-box{margin:12px 16px;display:flex;gap:8px;position:relative;z-index:1000}
+.search-box input{flex:1;padding:12px 14px;border-radius:12px;border:1px solid #333;background:#1a1a1a;color:#fff;font-size:14px;outline:none}
+.search-box button{padding:12px 18px;border-radius:12px;border:none;background:#ffcc00;color:#000;font-weight:800;cursor:pointer}
+.chips{display:flex;gap:8px;padding:0 16px 10px;overflow-x:auto;position:relative;z-index:1000}
+.chip{padding:7px 14px;border-radius:20px;background:#1c1c1c;border:1px solid #333;color:#ccc;font-size:12px;white-space:nowrap;cursor:pointer}
+.chip.active{background:#ffcc00;color:#000;border-color:#ffcc00;font-weight:700}
+#map{height:calc(100vh - 175px);width:100%;background:#0a0a0a;z-index:1}
+.bus-label{background:#ffcc00;color:#000;font-weight:800;font-size:11px;padding:3px 7px;border-radius:10px;border:2px solid #000;white-space:nowrap}
+.leaflet-popup-content-wrapper{background:#1a1a1a!important;color:#fff!important;border-radius:12px!important}
+.leaflet-popup-content{color:#fff!important;margin:12px!important}
+.leaflet-popup-tip{background:#1a1a1a!important}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:#111;border-top:1px solid #222;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;z-index:1000}
+.bottom b{color:#ffcc00}
+.live-dot{width:9px;height:9px;background:#00e676;border-radius:50%;display:inline-block;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
 </style>
 </head>
 <body>
-<div class="top">
-<h2>🚌 SDM Bus Tracking</h2>
-<p>Ujire - Belthangady - Live Tracking</p>
+
+<div class="header">
+<div class="logo">🚌</div>
+<div>
+<h1>Mysuru City Bus Tracker</h1>
+<p>Live Buses • Mysuru • Karnataka</p>
 </div>
-<div class="card">
-<div class="mode">
-<button id="btnDriver" class="active" onclick="setMode('driver')">I AM DRIVER</button>
-<button id="btnStudent" onclick="setMode('student')">I AM STUDENT</button>
+<div style="margin-left:auto;text-align:right">
+<span class="live-dot"></span> <span style="font-size:12px">LIVE</span><br>
+<span style="font-size:11px;color:#aaa" id="clock">--:--</span>
 </div>
-<label>Select Bus</label>
-<select id="busSelect">
-<option value="bus1">Bus 1 - Ujire Route</option>
-<option value="bus2">Bus 2 - Belthangady Route</option>
-<option value="bus3">Bus 3 - Kokkada Route</option>
-</select>
-<label>Starting Place</label>
-<select id="start">
-<option value="12.9980,75.3310">SDM College Ujire</option>
-<option value="12.9960,75.3350">Ujire (~9 km)</option>
-<option value="12.9900,75.3000">Belthangady (~17 km)</option>
-<option value="13.0300,75.3300">Nidle (~6 km)</option>
-<option value="12.9200,75.3200">Kokkada (~14 km)</option>
-<option value="13.0600,75.3200">Mundaje (~14 km)</option>
-<option value="12.6580,75.6170">Kukke Subramanya (~55 km)</option>
-<option value="12.9300,75.3400">Southadka Temple (~17 km)</option>
-<option value="13.4200,75.2500">Sringeri (~85 km)</option>
-<option value="13.2100,74.9900">Karkala (~60 km)</option>
-<option value="13.0700,74.9900">Moodabidri (~52 km)</option>
-</select>
-<label>Ending Destination</label>
-<select id="end">
-<option value="12.9900,75.3000">Belthangady (~17 km)</option>
-<option value="12.9980,75.3310">SDM College Ujire</option>
-<option value="12.9960,75.3350">Ujire (~9 km)</option>
-<option value="13.0300,75.3300">Nidle (~6 km)</option>
-<option value="12.9200,75.3200">Kokkada (~14 km)</option>
-<option value="13.0600,75.3200">Mundaje (~14 km)</option>
-<option value="12.6580,75.6170">Kukke Subramanya (~55 km)</option>
-<option value="12.9300,75.3400">Southadka Temple (~17 km)</option>
-<option value="13.4200,75.2500">Sringeri (~85 km)</option>
-<option value="13.2100,74.9900">Karkala (~60 km)</option>
-<option value="13.0700,74.9900">Moodabidri (~52 km)</option>
-</select>
-<button id="tripBtn" onclick="toggleTrip()">▶ START TRIP (GPS)</button>
-<button id="simBtn" class="sim" onclick="toggleSim()">🚌 SIMULATE BUS MOVEMENT</button>
-<p id="statusText" class="status">Status: Bus Not Started</p>
 </div>
-<div class="card info">
-<div><span>Speed</span><b id="speed">0</b>km/h</div>
-<div><span>Moved</span><b id="movedDist">0</b>m</div>
-<div><span>KM Left</span><b id="kmLeft">--</b>km</div>
-<div><span>Arrives In</span><b id="eta">--</b>min</div>
+
+<div class="search-box">
+<input id="searchInput" placeholder="Search bus no / route... e.g. 201, 303" onkeyup="searchBus()">
+<button onclick="searchBus()">Search</button>
 </div>
-<div class="card">
-<b>Live Map - Esri Street View</b>
-<p>📍 Start &amp; End Pins &nbsp; 🚌 = Bus | Drag, Scroll to Zoom, or Use Arrow Keys</p>
+
+<div class="chips">
+<div class="chip active" onclick="filterBus('all',this)">All Buses</div>
+<div class="chip" onclick="filterBus('201',this)">201</div>
+<div class="chip" onclick="filterBus('303',this)">303</div>
+<div class="chip" onclick="filterBus('202',this)">202</div>
+<div class="chip" onclick="filterBus('119',this)">119</div>
+<div class="chip" onclick="filterBus('116',this)">116</div>
 </div>
-<div class="mapbtns">
-<button onclick="map.panBy([-150,0])">◀ LEFT</button>
-<button onclick="map.panBy([150,0])">RIGHT ▶</button>
-<button onclick="map.zoomIn()">+ ZOOM IN</button>
-<button onclick="map.zoomOut()">- ZOOM OUT</button>
+
+<div id="map"></div>
+
+<div class="bottom">
+<div><span id="busCount">6</span> Buses Live • <b>Mysuru</b></div>
+<div style="font-size:12px;color:#aaa">Updated: <span id="updated">Just now</span></div>
 </div>
-<div id="map" tabindex="0"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const FIREBASE_DB_URL = "https://bus-tracking-831c7-default-rtdb.firebaseio.com";
-const DB_BASE = FIREBASE_DB_URL.replace(/\/+$/, "");
-const hasFirebase = DB_BASE.startsWith("https://");
-const map = L.map('map', {zoomControl:true,dragging:true,scrollWheelZoom:true,doubleClickZoom:true,keyboard:true,zoom:11,center:[12.998,75.331]});
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {maxZoom:19,attribution:'Esri, HERE, Garmin, OpenStreetMap'}).addTo(map);
-let startMarker, endMarker, busMarker, routeLine;
-let mode='driver', tripOn=false, simOn=false;
-let watchId=null, simTimer=null;
-let initialPos=null, lastPos=null, lastTime=null, totalMovedKm=0;
-let stopCount=0;
-function getCoords(id){const v=document.getElementById(id).value.split(',');return [parseFloat(v[0]),parseFloat(v[1])];}
-function getName(id){const el=document.getElementById(id);return el.options[el.selectedIndex].text;}
-function drawRoute(){const s=getCoords('start'),e=getCoords('end');if(startMarker)map.removeLayer(startMarker);if(endMarker)map.removeLayer(endMarker);if(routeLine)map.removeLayer(routeLine);startMarker=L.marker(s).addTo(map).bindPopup('START: '+getName('start'));endMarker=L.marker(e).addTo(map).bindPopup('END: '+getName('end'));routeLine=L.polyline([s,e],{color:'#2563eb',weight:4,dashArray:'8,8'}).addTo(map);map.fitBounds([s,e],{padding:[30,30]});}
-document.getElementById('start').onchange=drawRoute;
-document.getElementById('end').onchange=drawRoute;
-drawRoute();
-function distKm(a,b){const R=6371;const dLat=(b[0]-a[0])*Math.PI/180;const dLon=(b[1]-a[1])*Math.PI/180;const x=Math.sin(dLat/2)**2+Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLon/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
-async function publishBusState(busId,payload){localStorage.setItem('sdm_bus_'+busId,JSON.stringify(payload));if(!hasFirebase)return;try{await fetch(`${DB_BASE}/buses/${busId}.json`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}catch(err){console.error('Firebase write error:',err);}}
-async function fetchBusState(busId){if(hasFirebase){try{const res=await fetch(`${DB_BASE}/buses/${busId}.json`);if(res.ok)return await res.json();}catch(err){console.error('Firebase read error:',err);}}const raw=localStorage.getItem('sdm_bus_'+busId);return raw?JSON.parse(raw):null;}
-function resetStudentMetrics(message){document.getElementById('speed').innerText='0';document.getElementById('movedDist').innerText='0';document.getElementById('kmLeft').innerText='--';document.getElementById('eta').innerText='--';const statusEl=document.getElementById('statusText');statusEl.className='status';statusEl.innerText=message;}
-function updateUI(busPos,movedNow,speedKmh,movedKmTotal){const speedToShow=movedNow?Math.max(0,speedKmh):0;const e=getCoords('end'),s=getCoords('start');const kmLeft=distKm(busPos,e);const fromStart=distKm(busPos,s);const eta=speedToShow>1?Math.round((kmLeft/speedToShow)*60):Math.round(kmLeft*3);document.getElementById('speed').innerText=Math.round(speedToShow);document.getElementById('movedDist').innerText=Math.round((movedKmTotal||0)*1000);document.getElementById('kmLeft').innerText=kmLeft.toFixed(2);document.getElementById('eta').innerText=eta;let moveText=movedNow?'Moved':'Not Moved';let routeStatus;if(!tripOn){routeStatus='Bus Not Started';moveText='Stopped';}else if(fromStart<0.5){routeStatus='Bus is at '+getName('start')+' - Not Left Yet';}else{routeStatus='✅ Bus LEFT '+getName('start')+' - On way to '+getName('end');}const busLabel=document.getElementById('busSelect').options[document.getElementById('busSelect').selectedIndex].text;const statusEl=document.getElementById('statusText');statusEl.className=tripOn?'status active':'status';statusEl.innerText='Status: '+routeStatus+' ('+moveText+') | '+busLabel+' | '+kmLeft.toFixed(2)+' km left, '+eta+' mins';if(!busMarker){busMarker=L.marker(busPos,{icon:L.divIcon({html:'🚌',className:'',iconSize:[32,32]})}).addTo(map);}else{busMarker.setLatLng(busPos);}}
-function stopAllMotion(){tripOn=false;simOn=false;if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;}if(simTimer!==null){clearTimeout(simTimer);simTimer=null;}const tripBtn=document.getElementById('tripBtn');const simBtn=document.getElementById('simBtn');tripBtn.innerText='▶ START TRIP (GPS)';tripBtn.className='';simBtn.innerText='🚌 SIMULATE BUS MOVEMENT';simBtn.className='sim';}
-function setMode(m){mode=m;document.getElementById('btnDriver').className=m==='driver'?'active':'';document.getElementById('btnStudent').className=m==='student'?'active':'';const showDriverControls=m==='driver'?'block':'none';document.getElementById('tripBtn').style.display=showDriverControls;document.getElementById('simBtn').style.display=showDriverControls;if(m==='student'){resetStudentMetrics('Student View: Waiting for Bus...');}else{document.getElementById('statusText').className='status';document.getElementById('statusText').innerText='Status: Bus Not Started';}}
-function toggleTrip(){
-const busId=document.getElementById('busSelect').value;
-if(simOn) stopAllMotion();
-if(!tripOn){
-if(!navigator.geolocation){alert('Geolocation is not supported in this browser.');return;}
-tripOn=true;initialPos=null;lastPos=null;lastTime=null;totalMovedKm=0;stopCount=0;
-const btn=document.getElementById('tripBtn');btn.innerText='⏹ STOP TRIP';btn.className='stop';
-updateUI(getCoords('start'),false,0,0);
-watchId=navigator.geolocation.watchPosition(pos=>{
-if(pos.coords.accuracy>20) return;
-const nowMs=Date.now();
-const p=[pos.coords.latitude,pos.coords.longitude];
-if(!initialPos){initialPos=p;lastPos=p;lastTime=nowMs;totalMovedKm=0;const data={lat:p[0],lng:p[1],speed:0,moved:false,movedKm:0,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};publishBusState(busId,data);updateUI(p,false,0,0);return;}
-let spd=0;
-if(pos.coords.speed!==null&&pos.coords.speed!==undefined){spd=pos.coords.speed*3.6;}
-if(spd<2) spd=0;
-let distFromStartKm=distKm(initialPos,p);
-if(distFromStartKm<0.01) distFromStartKm=0;
-const stepKm=distKm(lastPos,p);
-if(stepKm>0.01) totalMovedKm=totalMovedKm+stepKm;
-if(false&&spd===0&&stepKm<0.01){
-const data={lat:lastPos[0],lng:lastPos[1],speed:0,moved:false,movedKm:totalMovedKm,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};
-publishBusState(busId,data);updateUI(lastPos,false,0,totalMovedKm);return;
+var map = L.map('map').setView([12.2958, 76.6394], 13);
+
+// DARK MAP - NEW
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {maxZoom:19, attribution: '&copy; OpenStreetMap contributors &copy; CARTO'});
+
+var buses = [
+{id:'201', route:'City Bus Stand → Chamundi Hill', lat:12.2958, lng:76.6394, speed:'32 km/h'},
+{id:'303', route:'City Bus Stand → Srirangapatna', lat:12.3100, lng:76.6500, speed:'28 km/h'},
+{id:'202', route:'City Bus Stand → Kuvempunagar', lat:12.2800, lng:76.6200, speed:'25 km/h'},
+{id:'119', route:'City Bus Stand → Hootagalli', lat:12.3200, lng:76.6600, speed:'30 km/h'},
+{id:'116', route:'City Bus Stand → Bogadi', lat:12.2700, lng:76.6100, speed:'22 km/h'},
+{id:'105', route:'City Bus Stand → Vijayanagar', lat:12.3000, lng:76.6000, speed:'27 km/h'}
+];
+
+var markers = {};
+buses.forEach(function(b){
+var icon = L.divIcon({className:'', html:'<div class="bus-label">🚌 '+b.id+'</div>', iconSize:[50,25]});
+var m = L.marker([b.lat,b.lng],{icon:icon}).addTo(map);
+m.bindPopup('<b>Bus '+b.id+'</b><br>'+b.route+'<br>Speed: '+b.speed+'<br>Status: <span style="color:#00e676">● Moving</span>');
+markers[b.id]=m;
+});
+
+function filterBus(id, el){
+document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+if(el) el.classList.add('active');
+buses.forEach(function(b){
+if(id==='all' || b.id===id){ map.addLayer(markers[b.id]); }
+else{ map.removeLayer(markers[b.id]); }
+});
+if(id!=='all'){
+var b = buses.find(x=>x.id===id);
+if(b) map.setView([b.lat,b.lng],15);
+} else { map.setView([12.2958,76.6394],13); }
 }
-const dtSec=(nowMs-lastTime)/1000;
-if(stepKm>0.1&&dtSec<2) return;
-stopCount=0;lastPos=p;lastTime=nowMs;
-const isMoved=totalMovedKm>0.01;
-const data={lat:p[0],lng:p[1],speed:isMoved?spd:0,moved:isMoved,movedKm:totalMovedKm,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};
-publishBusState(busId,data);updateUI(p,isMoved,isMoved?spd:0,totalMovedKm);
-},e=>{alert('Location error ('+e.message+'). Allow GPS/Location on your phone.');stopAllMotion();publishBusState(busId,{on:false});updateUI(getCoords('start'),false,0,0);},{enableHighAccuracy:true,maximumAge:1000});
-}else{stopAllMotion();publishBusState(busId,{on:false});updateUI(getCoords('start'),false,0,0);}
+function searchBus(){
+var v = document.getElementById('searchInput').value.trim();
+if(!v) return;
+filterBus(v, null);
 }
-function toggleSim(){
-const busId=document.getElementById('busSelect').value;
-if(simOn){stopAllMotion();publishBusState(busId,{on:false});updateUI(getCoords('start'),false,0,0);return;}
-stopAllMotion();tripOn=true;simOn=true;totalMovedKm=0;
-const simBtn=document.getElementById('simBtn');simBtn.innerText='⏹ STOP SIMULATION';simBtn.className='stop';
-const s=getCoords('start'),e=getCoords('end');const totalRouteKm=Math.max(distKm(s,e),0.1);let prevPos=s;let prevTime=Date.now();updateUI(s,false,0,0);let tick=0;
-function stepSim(){if(!simOn)return;tick++;const nowMs=Date.now();const dtHours=Math.max((nowMs-prevTime)/3600000,0.00005);const speedSetting=(tick>=7&&tick<=10)?0:40;const stepKm=speedSetting*dtHours;totalMovedKm=Math.min(totalMovedKm+stepKm,totalRouteKm);const ratio=totalMovedKm/totalRouteKm;const lat=s[0]+(e[0]-s[0])*ratio;const lng=s[1]+(e[1]-s[1])*ratio;const nextPos=[lat,lng];const movedStepKm=distKm(prevPos,nextPos);const moved=movedStepKm>=0.003;const actualSpeed=moved?(movedStepKm/dtHours):0;prevPos=nextPos;prevTime=nowMs;const data={lat,lng,speed:actualSpeed,moved,movedKm:totalMovedKm,time:nowMs,start:document.getElementById('start').value,end:document.getElementById('end').value,bus:busId,on:true};publishBusState(busId,data);updateUI(nextPos,moved,actualSpeed,totalMovedKm);if(totalMovedKm<totalRouteKm&&simOn){simTimer=setTimeout(stepSim,1000);}else{stopAllMotion();publishBusState(busId,{on:false});}}
-simTimer=setTimeout(stepSim,1000);
-}
-setInterval(async()=>{if(mode==='student'){const busId=document.getElementById('busSelect').value;const j=await fetchBusState(busId);if(!j||!j.on){tripOn=false;resetStudentMetrics('Student View: Waiting for Bus...');return;}tripOn=true;if(j.start)document.getElementById('start').value=j.start;if(j.end)document.getElementById('end').value=j.end;const moved=Boolean(j.moved);updateUI([j.lat,j.lng],moved,moved?(j.speed||0):0,j.movedKm||0);}},1500);
+setInterval(function(){
+buses.forEach(function(b){
+b.lat += (Math.random()-0.5)*0.002;
+b.lng += (Math.random()-0.5)*0.002;
+markers[b.id].setLatLng([b.lat,b.lng]);
+});
+document.getElementById('updated').innerText = new Date().toLocaleTimeString();
+},3000);
+setInterval(function(){
+document.getElementById('clock').innerText = new Date().toLocaleTimeString();
+},1000);
 </script>
 </body>
 </html>
